@@ -4,12 +4,13 @@ use serde::{Deserialize, Serialize};
 use crate::{
     ability::{self, Ability},
     board::{Board, Mana},
-    pattern::{self, Pattern},
+    pattern::Pattern,
     Action, Color, Info, Pos, ReducedTime, Time,
 };
 
 #[derive(Debug, Default, Deserialize, Serialize, Clone, PartialEq, Eq)]
 pub struct PieceData {
+    pub id: String,
     pub moved: bool,
     pub cooldown: Time,
     pub color: Color,
@@ -86,7 +87,7 @@ impl PieceData {
 /// Pieces should be instanced based on a piece definition + color.
 /// After that, pieces can be changed however they want in the middle of the game.
 #[derive(Debug, Default, Deserialize, Serialize, Clone)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct PieceDefinition {
     #[serde(default = "generate_random_id")]
     pub id: String,
@@ -96,6 +97,74 @@ pub struct PieceDefinition {
     pub take_action: Option<PatternActionDefinition>,
     pub attack_action: Option<PatternActionDefinition>,
     pub ability_action: Option<AbilityActionDefinition>,
+}
+
+impl PieceDefinition {
+    /// Parse a definition, rejecting misspelled fields.
+    pub fn from_ron(source: &str) -> Result<Self, ron::error::SpannedError> {
+        ron::from_str(source)
+    }
+
+    pub fn data(&self, color: Color) -> PieceData {
+        PieceData {
+            color,
+            id: self.id.clone(),
+            types: self.types.clone(),
+            properties: self.properties.clone(),
+            ..Default::default()
+        }
+    }
+}
+
+/// Built-in definitions are embedded at compile time and parsed once.
+pub fn definitions() -> &'static [PieceDefinition] {
+    static DEFINITIONS: std::sync::OnceLock<Vec<PieceDefinition>> = std::sync::OnceLock::new();
+    DEFINITIONS.get_or_init(|| {
+        [
+            ("pawn", include_str!("../assets/pieces/pawn.ron")),
+            ("knight", include_str!("../assets/pieces/knight.ron")),
+            ("bishop", include_str!("../assets/pieces/bishop.ron")),
+            ("rook", include_str!("../assets/pieces/rook.ron")),
+            ("queen", include_str!("../assets/pieces/queen.ron")),
+            ("king", include_str!("../assets/pieces/king.ron")),
+            ("archer", include_str!("../assets/pieces/archer.ron")),
+            ("ballista", include_str!("../assets/pieces/ballista.ron")),
+            ("builder", include_str!("../assets/pieces/builder.ron")),
+            ("cannon", include_str!("../assets/pieces/cannon.ron")),
+            ("catapult", include_str!("../assets/pieces/catapult.ron")),
+            (
+                "crazy_pawn",
+                include_str!("../assets/pieces/crazy_pawn.ron"),
+            ),
+            ("magician", include_str!("../assets/pieces/magician.ron")),
+            ("paladin", include_str!("../assets/pieces/paladin.ron")),
+            ("ram", include_str!("../assets/pieces/ram.ron")),
+            (
+                "shield_bearer",
+                include_str!("../assets/pieces/shield_bearer.ron"),
+            ),
+            ("ship", include_str!("../assets/pieces/ship.ron")),
+            (
+                "super_pawn",
+                include_str!("../assets/pieces/super_pawn.ron"),
+            ),
+            (
+                "tesla_tower",
+                include_str!("../assets/pieces/tesla_tower.ron"),
+            ),
+            ("wall", include_str!("../assets/pieces/wall.ron")),
+            ("warlock", include_str!("../assets/pieces/warlock.ron")),
+            ("portal", include_str!("../assets/pieces/portal.ron")),
+        ]
+        .into_iter()
+        .map(|(id, source)| {
+            let definition = PieceDefinition::from_ron(source)
+                .unwrap_or_else(|error| panic!("Invalid piece asset {id}: {error}"));
+            assert_eq!(definition.id, id, "Piece asset ID must match its filename");
+            definition
+        })
+        .collect()
+    })
 }
 
 pub fn generate_random_id() -> String {
@@ -329,443 +398,297 @@ impl Piece {
         }
     }
 
+    pub fn definition(&self) -> Option<&'static PieceDefinition> {
+        let id = match self {
+            Self::None => return None,
+            Self::Pawn(_) => "pawn",
+            Self::Knight(_) => "knight",
+            Self::Bishop(_) => "bishop",
+            Self::Rook(_) => "rook",
+            Self::Queen(_) => "queen",
+            Self::King(_) => "king",
+            Self::Archer(_) => "archer",
+            Self::Ballista(_) => "ballista",
+            Self::Builder(_) => "builder",
+            Self::Cannon(_) => "cannon",
+            Self::Catapult(_) => "catapult",
+            Self::CrazyPawn(_) => "crazy_pawn",
+            Self::Magician(_) => "magician",
+            Self::Paladin(_) => "paladin",
+            Self::Ram(_) => "ram",
+            Self::ShieldBearer(_) => "shield_bearer",
+            Self::Ship(_) => "ship",
+            Self::SuperPawn(_) => "super_pawn",
+            Self::TeslaTower(_) => "tesla_tower",
+            Self::Wall(_) => "wall",
+            Self::Warlock(_) => "warlock",
+            Self::Portal(_) => "portal",
+        };
+        definitions().iter().find(|definition| definition.id == id)
+    }
+
     pub fn can_do(&self, board: &Board, action: Action) -> bool {
-        match self.data() {
-            None => false,
-            Some(data) => {
-                data.can_do(&action)
-                    && match (self, action) {
-                        (Piece::None, _) => false,
-                        (Piece::Pawn(data), Action::Move { from, to }) => {
-                            pattern::pawn_move(board, &data.color, &from, &to)
-                        }
-                        (Piece::Pawn(data), Action::Take { from, to }) => {
-                            pattern::pawn_take(board, &data.color, &from, &to)
-                        }
-                        (Piece::Pawn(_), Action::Attack { from: _, to: _ }) => false,
-                        (Piece::Pawn(_), Action::Ability { from, info }) => {
-                            ability::Pawn::can_use(board, &from, &info)
-                        }
-                        (Piece::Knight(_), Action::Move { from, to }) => {
-                            pattern::knight(&from, &to)
-                        }
-                        (Piece::Knight(_), Action::Take { from, to }) => {
-                            pattern::knight(&from, &to)
-                        }
-                        (Piece::Knight(_), Action::Attack { from: _, to: _ }) => false,
-                        (Piece::Knight(_), Action::Ability { from, info }) => {
-                            ability::Knight::can_use(board, &from, &info)
-                        }
-                        (Piece::Bishop(_), Action::Move { from, to }) => {
-                            pattern::bishop(board, &from, &to)
-                        }
-                        (Piece::Bishop(_), Action::Take { from, to }) => {
-                            pattern::bishop(board, &from, &to)
-                        }
-                        (Piece::Bishop(_), Action::Attack { from: _, to: _ }) => false,
-                        (Piece::Bishop(_), Action::Ability { from, info }) => {
-                            ability::Bishop::can_use(board, &from, &info)
-                        }
-                        (Piece::Rook(_), Action::Move { from, to }) => {
-                            pattern::rook(board, &from, &to)
-                        }
-                        (Piece::Rook(_), Action::Take { from, to }) => {
-                            pattern::rook(board, &from, &to)
-                        }
-                        (Piece::Rook(_), Action::Attack { from: _, to: _ }) => false,
-                        (Piece::Rook(_), Action::Ability { from, info }) => {
-                            ability::Rook::can_use(board, &from, &info)
-                        }
-                        (Piece::Queen(_), Action::Move { from, to }) => {
-                            pattern::queen(board, &from, &to)
-                        }
-                        (Piece::Queen(_), Action::Take { from, to }) => {
-                            pattern::queen(board, &from, &to)
-                        }
-                        (Piece::Queen(_), Action::Attack { from: _, to: _ }) => false,
-                        (Piece::Queen(_), Action::Ability { from, info }) => {
-                            ability::Queen::can_use(board, &from, &info)
-                        }
-                        (Piece::King(_), Action::Move { from, to }) => pattern::king(&from, &to),
-                        (Piece::King(_), Action::Take { from, to }) => pattern::king(&from, &to),
-                        (Piece::King(_), Action::Attack { from: _, to: _ }) => false,
-                        (Piece::King(_), Action::Ability { from, info }) => {
-                            ability::King::can_use(board, &from, &info)
-                        }
-                        (Piece::Archer(_), Action::Move { from, to }) => {
-                            pattern::archer_move(&from, &to)
-                        }
-                        (Piece::Archer(_), Action::Take { from: _, to: _ }) => false,
-                        (Piece::Archer(_), Action::Attack { from, to }) => {
-                            pattern::square(&from, &to, 4)
-                        }
-                        (Piece::Archer(_), Action::Ability { from: _, info: _ }) => false,
-                        (Piece::Ballista(_), Action::Move { from, to }) => {
-                            pattern::structure_move(&from, &to)
-                        }
-                        (Piece::Ballista(_), Action::Take { from: _, to: _ }) => false,
-                        (Piece::Ballista(data), Action::Attack { from, to }) => {
-                            pattern::blockeable_cross(
-                                board,
-                                &from,
-                                &to,
-                                &data.color,
-                                6,
-                                data.get_strength(),
-                            )
-                        }
-                        (Piece::Ballista(_), Action::Ability { from: _, info: _ }) => false,
-                        (Piece::Builder(_), Action::Move { from, to }) => {
-                            pattern::magician_move(&from, &to)
-                        }
-                        (Piece::Builder(_), Action::Take { from, to }) => {
-                            pattern::cross(&from, &to, 1)
-                        }
-                        (Piece::Builder(_), Action::Attack { from: _, to: _ }) => false,
-                        (Piece::Builder(_), Action::Ability { from, info }) => {
-                            ability::Builder::can_use(board, &from, &info)
-                        }
-                        (Piece::Cannon(_), Action::Move { from, to }) => {
-                            pattern::structure_move(&from, &to)
-                        }
-                        (Piece::Cannon(_), Action::Take { from: _, to: _ }) => false,
-                        (Piece::Cannon(_), Action::Attack { from, to }) => {
-                            pattern::square(&from, &to, 3)
-                        }
-                        (Piece::Cannon(_), Action::Ability { from: _, info: _ }) => false,
-                        (Piece::Catapult(_), Action::Move { from, to }) => {
-                            pattern::structure_move(&from, &to)
-                        }
-                        (Piece::Catapult(_), Action::Take { from: _, to: _ }) => false,
-                        (Piece::Catapult(_), Action::Attack { from: _, to: _ }) => false,
-                        (Piece::Catapult(_), Action::Ability { from, info }) => {
-                            ability::Catapult::can_use(board, &from, &info)
-                        }
-                        (Piece::CrazyPawn(_), Action::Move { from, to }) => {
-                            pattern::crazy_pawn(board, &from, &to)
-                        }
-                        (Piece::CrazyPawn(_), Action::Take { from, to }) => {
-                            pattern::crazy_pawn(board, &from, &to)
-                        }
-                        (Piece::CrazyPawn(_), Action::Attack { from: _, to: _ }) => false,
-                        (Piece::CrazyPawn(_), Action::Ability { from, info }) => {
-                            ability::CrazyPawn::can_use(board, &from, &info)
-                        }
-                        (Piece::Magician(_), Action::Move { from, to }) => {
-                            pattern::magician_move(&from, &to)
-                        }
-                        (Piece::Magician(_), Action::Take { from: _, to: _ }) => false,
-                        (Piece::Magician(_), Action::Attack { from: _, to: _ }) => false,
-                        (Piece::Magician(_), Action::Ability { from, info }) => {
-                            ability::Magician::can_use(board, &from, &info)
-                        }
-                        (Piece::Paladin(_), Action::Move { from, to }) => {
-                            pattern::queen(board, &from, &to)
-                        }
-                        (Piece::Paladin(_), Action::Take { from, to }) => {
-                            pattern::queen(board, &from, &to)
-                        }
-                        (Piece::Paladin(_), Action::Attack { from: _, to: _ }) => false,
-                        (Piece::Paladin(_), Action::Ability { from, info }) => {
-                            ability::Paladin::can_use(board, &from, &info)
-                        }
-                        (Piece::Ram(_), Action::Move { from, to }) => {
-                            pattern::structure_move(&from, &to)
-                        }
-                        (Piece::Ram(_), Action::Take { from: _, to: _ }) => false,
-                        (Piece::Ram(_), Action::Attack { from: _, to: _ }) => false,
-                        (Piece::Ram(_), Action::Ability { from, info }) => {
-                            ability::Ram::can_use(board, &from, &info)
-                        }
-                        (Piece::ShieldBearer(data), Action::Move { from, to }) => {
-                            pattern::pawn_move(board, &data.color, &from, &to)
-                        }
-                        (Piece::ShieldBearer(data), Action::Take { from, to }) => {
-                            pattern::pawn_take(board, &data.color, &from, &to)
-                        }
-                        (Piece::ShieldBearer(_), Action::Attack { from: _, to: _ }) => false,
-                        (Piece::ShieldBearer(_), Action::Ability { from, info }) => {
-                            ability::ShieldBearer::can_use(board, &from, &info)
-                        }
-                        (Piece::Ship(_), Action::Move { from, to }) => {
-                            pattern::magician_move(&from, &to)
-                        }
-                        (Piece::Ship(_), Action::Take { from, to }) => pattern::king(&from, &to),
-                        (Piece::Ship(_), Action::Attack { from: _, to: _ }) => false,
-                        (Piece::Ship(_), Action::Ability { from, info }) => {
-                            ability::Ship::can_use(board, &from, &info)
-                        }
-                        (Piece::SuperPawn(_), Action::Move { from, to }) => {
-                            pattern::super_pawn_move(board, &data.color, &from, &to)
-                        }
-                        (Piece::SuperPawn(_), Action::Take { from, to }) => {
-                            pattern::super_pawn_take(board, &data.color, &from, &to)
-                        }
-                        (Piece::SuperPawn(_), Action::Attack { from: _, to: _ }) => false,
-                        (Piece::SuperPawn(_), Action::Ability { from, info }) => {
-                            ability::SuperPawn::can_use(board, &from, &info)
-                        }
-                        (Piece::TeslaTower(_), Action::Move { from, to }) => {
-                            pattern::structure_move(&from, &to)
-                        }
-                        (Piece::TeslaTower(_), Action::Take { from, to }) => {
-                            pattern::structure_move(&from, &to)
-                        }
-                        (Piece::TeslaTower(_), Action::Attack { from: _, to: _ }) => false,
-                        (Piece::TeslaTower(_), Action::Ability { from, info }) => {
-                            ability::TeslaTower::can_use(board, &from, &info)
-                        }
-                        (Piece::Wall(_), _) => false,
-                        (Piece::Warlock(_), Action::Move { from, to }) => {
-                            pattern::magician_move(&from, &to)
-                        }
-                        (Piece::Warlock(_), Action::Take { from: _, to: _ }) => false,
-                        (Piece::Warlock(_), Action::Attack { from: _, to: _ }) => false,
-                        (Piece::Warlock(_), Action::Ability { from, info }) => {
-                            ability::Warlock::can_use(board, &from, &info)
-                        }
-                        (Piece::Portal(_), Action::Move { from: _, to: _ }) => false,
-                        (Piece::Portal(_), Action::Take { from: _, to: _ }) => false,
-                        (Piece::Portal(_), Action::Attack { from: _, to: _ }) => false,
-                        (Piece::Portal(_), Action::Ability { from, info }) => {
-                            ability::Portal::can_use(board, &from, &info)
-                        }
-                    }
-            }
+        let (Some(data), Some(definition)) = (self.data(), self.definition()) else {
+            return false;
+        };
+        if !data.can_do(&action) {
+            return false;
         }
+        let (pattern, from, to) = match &action {
+            Action::Move { from, to } => (&definition.move_action, from, to),
+            Action::Take { from, to } => (&definition.take_action, from, to),
+            Action::Attack { from, to } => (&definition.attack_action, from, to),
+            Action::Ability { from, info } => {
+                return definition.ability_action.as_ref().is_some_and(|ability| {
+                    ability
+                        .conditions
+                        .iter()
+                        .all(|condition| condition.matches(board, from, info))
+                        && ability
+                            .effects
+                            .iter()
+                            .all(|effect| effect.can_use(board, from, info))
+                })
+            }
+        };
+        pattern
+            .as_ref()
+            .is_some_and(|action| action.pattern.matches(board, data, from, to))
     }
 
     pub fn ability(board: &mut Board, from: Pos, info: Info) {
         let piece = board.get(&from).unwrap().piece.clone();
-        match piece {
-            Piece::None => (),
-            Piece::Pawn(data) => {
-                ability::Pawn::r#use(board, &from, info.clone());
-                data.on_do(&Action::Ability { from, info });
+        if let Some(ability) = piece
+            .definition()
+            .and_then(|definition| definition.ability_action.as_ref())
+        {
+            for effect in &ability.effects {
+                effect.apply(board, &from, info.clone());
             }
-            Piece::Knight(data) => {
-                ability::Knight::r#use(board, &from, info.clone());
-                data.on_do(&Action::Ability { from, info });
-            }
-            Piece::Bishop(data) => {
-                ability::Bishop::r#use(board, &from, info.clone());
-                data.on_do(&Action::Ability { from, info });
-            }
-            Piece::Rook(data) => {
-                ability::Rook::r#use(board, &from, info.clone());
-                data.on_do(&Action::Ability { from, info });
-            }
-            Piece::Queen(data) => {
-                ability::Queen::r#use(board, &from, info.clone());
-                data.on_do(&Action::Ability { from, info });
-            }
-            Piece::King(data) => {
-                ability::King::r#use(board, &from, info.clone());
-                data.on_do(&Action::Ability { from, info });
-            }
-            Piece::Archer(_) => (),
-            Piece::Ballista(_) => (),
-            Piece::Builder(data) => {
-                ability::Builder::r#use(board, &from, info.clone());
-                data.on_do(&Action::Ability { from, info });
-            }
-            Piece::Cannon(_) => (),
-            Piece::Catapult(data) => {
-                ability::Catapult::r#use(board, &from, info.clone());
-                data.on_do(&Action::Ability { from, info });
-            }
-            Piece::CrazyPawn(data) => {
-                ability::CrazyPawn::r#use(board, &from, info.clone());
-                data.on_do(&Action::Ability { from, info });
-            }
-            Piece::Magician(data) => {
-                ability::Magician::r#use(board, &from, info.clone());
-                data.on_do(&Action::Ability { from, info });
-            }
-            Piece::Paladin(data) => {
-                ability::Paladin::r#use(board, &from, info.clone());
-                data.on_do(&Action::Ability { from, info });
-            }
-            Piece::Ram(data) => {
-                ability::Ram::r#use(board, &from, info.clone());
-                data.on_do(&Action::Ability { from, info });
-            }
-            Piece::ShieldBearer(data) => {
-                ability::ShieldBearer::r#use(board, &from, info.clone());
-                data.on_do(&Action::Ability { from, info });
-            }
-            Piece::Ship(data) => {
-                ability::Ship::r#use(board, &from, info.clone());
-                data.on_do(&Action::Ability { from, info });
-            }
-            Piece::SuperPawn(data) => {
-                ability::SuperPawn::r#use(board, &from, info.clone());
-                data.on_do(&Action::Ability { from, info });
-            }
-            Piece::TeslaTower(data) => {
-                ability::TeslaTower::r#use(board, &from, info.clone());
-                data.on_do(&Action::Ability { from, info });
-            }
-            Piece::Wall(_) => (),
-            Piece::Warlock(data) => {
-                ability::Warlock::r#use(board, &from, info.clone());
-                data.on_do(&Action::Ability { from, info });
-            }
-            Piece::Portal(data) => {
-                ability::Portal::r#use(board, &from, info.clone());
+            if let Some(data) = piece.data() {
                 data.on_do(&Action::Ability { from, info });
             }
         }
     }
 
     pub fn pawn(color: Color) -> Self {
-        Self::Pawn(PieceData::new(
-            color,
-            vec![Type::Biologic, Type::Transportable(2)],
-        ))
+        Self::Pawn(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "pawn")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn knight(color: Color) -> Self {
-        Self::Knight(PieceData::new(
-            color,
-            vec![Type::Biologic, Type::Transportable(4)],
-        ))
+        Self::Knight(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "knight")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn bishop(color: Color) -> Self {
-        Self::Bishop(PieceData::new(
-            color,
-            vec![Type::Biologic, Type::Transportable(3)],
-        ))
+        Self::Bishop(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "bishop")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn rook(color: Color) -> Self {
-        Self::Rook(PieceData::new(color, vec![Type::Structure]))
+        Self::Rook(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "rook")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn queen(color: Color) -> Self {
-        Self::Queen(PieceData::new(color, vec![Type::Biologic, Type::Heroic]))
+        Self::Queen(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "queen")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn king(color: Color) -> Self {
-        Self::King(PieceData::with_props(
-            color,
-            vec![Type::Biologic, Type::Heroic, Type::Immune],
-            vec![Property::AbilityUsed(false)],
-        ))
+        Self::King(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "king")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn archer(color: Color) -> Self {
-        Self::Archer(PieceData::new(
-            color,
-            vec![Type::Biologic, Type::Transportable(3)],
-        ))
+        Self::Archer(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "archer")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn ballista(color: Color) -> Self {
-        Self::Ballista(PieceData::with_props(
-            color,
-            vec![Type::Structure],
-            vec![Property::Strength(3)],
-        ))
+        Self::Ballista(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "ballista")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn builder(color: Color) -> Self {
-        Self::Builder(PieceData::new(
-            color,
-            vec![Type::Biologic, Type::Transportable(3)],
-        ))
+        Self::Builder(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "builder")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn cannon(color: Color) -> Self {
-        Self::Cannon(PieceData::new(color, vec![Type::Structure]))
+        Self::Cannon(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "cannon")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn catapult(color: Color) -> Self {
-        Self::Catapult(PieceData::new(color, vec![Type::Structure]))
+        Self::Catapult(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "catapult")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn crazy_pawn(color: Color) -> Self {
-        Self::CrazyPawn(PieceData::new(
-            color,
-            vec![Type::Biologic, Type::Transportable(2)],
-        ))
+        Self::CrazyPawn(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "crazy_pawn")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn magician(color: Color) -> Self {
-        Self::Magician(PieceData::new(
-            color,
-            vec![
-                Type::Biologic,
-                Type::Transportable(4),
-                Type::Heroic,
-                Type::Immune,
-            ],
-        ))
+        Self::Magician(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "magician")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn paladin(color: Color) -> Self {
-        Self::Paladin(PieceData::new(
-            color,
-            vec![
-                Type::Biologic,
-                Type::Transportable(4),
-                Type::Heroic,
-                Type::Immune,
-            ],
-        ))
+        Self::Paladin(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "paladin")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn ram(color: Color) -> Self {
-        Self::Ram(PieceData::with_props(
-            color,
-            vec![Type::Structure],
-            vec![Property::Strength(2)],
-        ))
+        Self::Ram(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "ram")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn shield_bearer(color: Color) -> Self {
-        Self::ShieldBearer(PieceData::new(
-            color,
-            vec![
-                Type::Biologic,
-                Type::Transportable(2),
-                Type::Impenetrable(5),
-            ],
-        ))
+        Self::ShieldBearer(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "shield_bearer")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn ship(color: Color) -> Self {
-        Self::Ship(PieceData::new(color, vec![Type::Structure]))
+        Self::Ship(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "ship")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn super_pawn(color: Color) -> Self {
-        Self::SuperPawn(PieceData::new(
-            color,
-            vec![Type::Biologic, Type::Transportable(2)],
-        ))
+        Self::SuperPawn(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "super_pawn")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn tesla_tower(color: Color) -> Self {
-        Self::TeslaTower(PieceData::new(color, vec![Type::Structure]))
+        Self::TeslaTower(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "tesla_tower")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn wall(color: Color) -> Self {
-        Self::Wall(PieceData::new(
-            color,
-            vec![Type::Structure, Type::Impenetrable(2)],
-        ))
+        Self::Wall(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "wall")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn warlock(color: Color) -> Self {
-        Self::Warlock(PieceData::new(
-            color,
-            vec![Type::Transportable(5), Type::Demonic, Type::Immune],
-        ))
+        Self::Warlock(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "warlock")
+                .unwrap()
+                .data(color),
+        )
     }
 
     pub fn portal(color: Color) -> Self {
-        Self::Portal(PieceData::new(color, vec![Type::Structure]))
+        Self::Portal(
+            definitions()
+                .iter()
+                .find(|definition| definition.id == "portal")
+                .unwrap()
+                .data(color),
+        )
     }
 }
 
@@ -1068,18 +991,19 @@ impl Properties {
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
+#[serde(deny_unknown_fields)]
 pub struct PatternActionDefinition {
-    pattern: Pattern,
+    pub pattern: Pattern,
 }
 
 #[derive(Debug, Default, Deserialize, Serialize, Clone)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct AbilityActionDefinition {
-    pattern: Option<Pattern>,
-    mana_cost: Mana,
-    cooldown: ReducedTime,
-    conditions: Vec<ActionCondition>,
-    effects: Vec<ActionEffect>,
+    pub pattern: Option<Pattern>,
+    pub mana_cost: Mana,
+    pub cooldown: ReducedTime,
+    pub conditions: Vec<ActionCondition>,
+    pub effects: Vec<ActionEffect>,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
@@ -1097,7 +1021,407 @@ pub enum ActionEffect {
     Promotion,
     BishopAbility,
     KnightAbility,
+    BuilderAbility,
+    CatapultAbility,
+    CrazyPawnAbility,
+    MagicianAbility,
+    PaladinAbility,
+    RamAbility,
+    ShieldBearerAbility,
+    ShipAbility,
+    SuperPawnAbility,
+    TeslaTowerAbility,
+    WarlockAbility,
+    PortalAbility,
     QueenAbility,
     Teleport { pattern: Pattern },
     Move { pattern: Pattern },
+}
+
+impl ActionCondition {
+    fn matches(&self, board: &Board, from: &Pos, info: &Info) -> bool {
+        match self {
+            Self::OnBoardEnd => ability::Pawn::can_use(board, from, info),
+            Self::DestinationEmpty => matches!(info, Info::Pos(to) if board.is_empty(to)),
+            Self::TargetEnemy => {
+                matches!(info, Info::Pos(to) if board.has_piece(to) && !board.same_color(from, to))
+            }
+        }
+    }
+}
+
+impl ActionEffect {
+    fn can_use(&self, board: &Board, from: &Pos, info: &Info) -> bool {
+        match self {
+            Self::Promotion => ability::Pawn::can_use(board, from, info),
+            Self::KnightAbility => ability::Knight::can_use(board, from, info),
+            Self::BishopAbility => ability::Bishop::can_use(board, from, info),
+            Self::RookAbility => ability::Rook::can_use(board, from, info),
+            Self::BuilderAbility => ability::Builder::can_use(board, from, info),
+            Self::CatapultAbility => ability::Catapult::can_use(board, from, info),
+            Self::CrazyPawnAbility => ability::CrazyPawn::can_use(board, from, info),
+            Self::MagicianAbility => ability::Magician::can_use(board, from, info),
+            Self::PaladinAbility => ability::Paladin::can_use(board, from, info),
+            Self::RamAbility => ability::Ram::can_use(board, from, info),
+            Self::ShieldBearerAbility => ability::ShieldBearer::can_use(board, from, info),
+            Self::ShipAbility => ability::Ship::can_use(board, from, info),
+            Self::SuperPawnAbility => ability::SuperPawn::can_use(board, from, info),
+            Self::TeslaTowerAbility => ability::TeslaTower::can_use(board, from, info),
+            Self::WarlockAbility => ability::Warlock::can_use(board, from, info),
+            Self::PortalAbility => ability::Portal::can_use(board, from, info),
+            Self::QueenAbility => ability::Queen::can_use(board, from, info),
+            Self::Teleport { pattern } | Self::Move { pattern } => matches!(info, Info::Pos(to)
+                if board.is_empty(to) && board.get_data(from).is_some_and(|data| pattern.matches(board, data, from, to))),
+            Self::MoveActorToTarget => matches!(info, Info::Pos(to) if board.is_empty(to)),
+            Self::RemoveTarget => matches!(info, Info::Pos(to) if board.has_piece(to)),
+        }
+    }
+
+    fn apply(&self, board: &mut Board, from: &Pos, info: Info) {
+        match self {
+            Self::Promotion => ability::Pawn::r#use(board, from, info),
+            Self::KnightAbility => ability::Knight::r#use(board, from, info),
+            Self::BishopAbility => ability::Bishop::r#use(board, from, info),
+            Self::RookAbility => ability::Rook::r#use(board, from, info),
+            Self::BuilderAbility => ability::Builder::r#use(board, from, info),
+            Self::CatapultAbility => ability::Catapult::r#use(board, from, info),
+            Self::CrazyPawnAbility => ability::CrazyPawn::r#use(board, from, info),
+            Self::MagicianAbility => ability::Magician::r#use(board, from, info),
+            Self::PaladinAbility => ability::Paladin::r#use(board, from, info),
+            Self::RamAbility => ability::Ram::r#use(board, from, info),
+            Self::ShieldBearerAbility => ability::ShieldBearer::r#use(board, from, info),
+            Self::ShipAbility => ability::Ship::r#use(board, from, info),
+            Self::SuperPawnAbility => ability::SuperPawn::r#use(board, from, info),
+            Self::TeslaTowerAbility => ability::TeslaTower::r#use(board, from, info),
+            Self::WarlockAbility => ability::Warlock::r#use(board, from, info),
+            Self::PortalAbility => ability::Portal::r#use(board, from, info),
+            Self::QueenAbility => ability::Queen::r#use(board, from, info),
+            Self::Teleport { .. } | Self::Move { .. } | Self::MoveActorToTarget => {
+                if let Info::Pos(to) = info {
+                    board.move_piece(from, &to);
+                }
+            }
+            Self::RemoveTarget => {
+                if let Info::Pos(to) = info {
+                    board.attack_piece(from, &to);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod migration_tests {
+    use super::*;
+    use crate::pattern;
+    impl Piece {
+        fn legacy_can_do(&self, board: &Board, action: Action) -> bool {
+            match self.data() {
+                None => false,
+                Some(data) => {
+                    data.can_do(&action)
+                        && match (self, action) {
+                            (Piece::None, _) => false,
+                            (Piece::Pawn(data), Action::Move { from, to }) => {
+                                pattern::pawn_move(board, &data.color, &from, &to)
+                            }
+                            (Piece::Pawn(data), Action::Take { from, to }) => {
+                                pattern::pawn_take(board, &data.color, &from, &to)
+                            }
+                            (Piece::Pawn(_), Action::Attack { from: _, to: _ }) => false,
+                            (Piece::Pawn(_), Action::Ability { from, info }) => {
+                                ability::Pawn::can_use(board, &from, &info)
+                            }
+                            (Piece::Knight(_), Action::Move { from, to }) => {
+                                pattern::knight(&from, &to)
+                            }
+                            (Piece::Knight(_), Action::Take { from, to }) => {
+                                pattern::knight(&from, &to)
+                            }
+                            (Piece::Knight(_), Action::Attack { from: _, to: _ }) => false,
+                            (Piece::Knight(_), Action::Ability { from, info }) => {
+                                ability::Knight::can_use(board, &from, &info)
+                            }
+                            (Piece::Bishop(_), Action::Move { from, to }) => {
+                                pattern::bishop(board, &from, &to)
+                            }
+                            (Piece::Bishop(_), Action::Take { from, to }) => {
+                                pattern::bishop(board, &from, &to)
+                            }
+                            (Piece::Bishop(_), Action::Attack { from: _, to: _ }) => false,
+                            (Piece::Bishop(_), Action::Ability { from, info }) => {
+                                ability::Bishop::can_use(board, &from, &info)
+                            }
+                            (Piece::Rook(_), Action::Move { from, to }) => {
+                                pattern::rook(board, &from, &to)
+                            }
+                            (Piece::Rook(_), Action::Take { from, to }) => {
+                                pattern::rook(board, &from, &to)
+                            }
+                            (Piece::Rook(_), Action::Attack { from: _, to: _ }) => false,
+                            (Piece::Rook(_), Action::Ability { from, info }) => {
+                                ability::Rook::can_use(board, &from, &info)
+                            }
+                            (Piece::Queen(_), Action::Move { from, to }) => {
+                                pattern::queen(board, &from, &to)
+                            }
+                            (Piece::Queen(_), Action::Take { from, to }) => {
+                                pattern::queen(board, &from, &to)
+                            }
+                            (Piece::Queen(_), Action::Attack { from: _, to: _ }) => false,
+                            (Piece::Queen(_), Action::Ability { from, info }) => {
+                                ability::Queen::can_use(board, &from, &info)
+                            }
+                            (Piece::King(_), Action::Move { from, to }) => {
+                                pattern::king(&from, &to)
+                            }
+                            (Piece::King(_), Action::Take { from, to }) => {
+                                pattern::king(&from, &to)
+                            }
+                            (Piece::King(_), Action::Attack { from: _, to: _ }) => false,
+                            (Piece::King(_), Action::Ability { from, info }) => {
+                                ability::King::can_use(board, &from, &info)
+                            }
+                            (Piece::Archer(_), Action::Move { from, to }) => {
+                                pattern::archer_move(&from, &to)
+                            }
+                            (Piece::Archer(_), Action::Take { from: _, to: _ }) => false,
+                            (Piece::Archer(_), Action::Attack { from, to }) => {
+                                pattern::square(&from, &to, 4)
+                            }
+                            (Piece::Archer(_), Action::Ability { from: _, info: _ }) => false,
+                            (Piece::Ballista(_), Action::Move { from, to }) => {
+                                pattern::structure_move(&from, &to)
+                            }
+                            (Piece::Ballista(_), Action::Take { from: _, to: _ }) => false,
+                            (Piece::Ballista(data), Action::Attack { from, to }) => {
+                                pattern::blockeable_cross(
+                                    board,
+                                    &from,
+                                    &to,
+                                    &data.color,
+                                    6,
+                                    data.get_strength(),
+                                )
+                            }
+                            (Piece::Ballista(_), Action::Ability { from: _, info: _ }) => false,
+                            (Piece::Builder(_), Action::Move { from, to }) => {
+                                pattern::magician_move(&from, &to)
+                            }
+                            (Piece::Builder(_), Action::Take { from, to }) => {
+                                pattern::cross(&from, &to, 1)
+                            }
+                            (Piece::Builder(_), Action::Attack { from: _, to: _ }) => false,
+                            (Piece::Builder(_), Action::Ability { from, info }) => {
+                                ability::Builder::can_use(board, &from, &info)
+                            }
+                            (Piece::Cannon(_), Action::Move { from, to }) => {
+                                pattern::structure_move(&from, &to)
+                            }
+                            (Piece::Cannon(_), Action::Take { from: _, to: _ }) => false,
+                            (Piece::Cannon(_), Action::Attack { from, to }) => {
+                                pattern::square(&from, &to, 3)
+                            }
+                            (Piece::Cannon(_), Action::Ability { from: _, info: _ }) => false,
+                            (Piece::Catapult(_), Action::Move { from, to }) => {
+                                pattern::structure_move(&from, &to)
+                            }
+                            (Piece::Catapult(_), Action::Take { from: _, to: _ }) => false,
+                            (Piece::Catapult(_), Action::Attack { from: _, to: _ }) => false,
+                            (Piece::Catapult(_), Action::Ability { from, info }) => {
+                                ability::Catapult::can_use(board, &from, &info)
+                            }
+                            (Piece::CrazyPawn(_), Action::Move { from, to }) => {
+                                pattern::crazy_pawn(board, &from, &to)
+                            }
+                            (Piece::CrazyPawn(_), Action::Take { from, to }) => {
+                                pattern::crazy_pawn(board, &from, &to)
+                            }
+                            (Piece::CrazyPawn(_), Action::Attack { from: _, to: _ }) => false,
+                            (Piece::CrazyPawn(_), Action::Ability { from, info }) => {
+                                ability::CrazyPawn::can_use(board, &from, &info)
+                            }
+                            (Piece::Magician(_), Action::Move { from, to }) => {
+                                pattern::magician_move(&from, &to)
+                            }
+                            (Piece::Magician(_), Action::Take { from: _, to: _ }) => false,
+                            (Piece::Magician(_), Action::Attack { from: _, to: _ }) => false,
+                            (Piece::Magician(_), Action::Ability { from, info }) => {
+                                ability::Magician::can_use(board, &from, &info)
+                            }
+                            (Piece::Paladin(_), Action::Move { from, to }) => {
+                                pattern::queen(board, &from, &to)
+                            }
+                            (Piece::Paladin(_), Action::Take { from, to }) => {
+                                pattern::queen(board, &from, &to)
+                            }
+                            (Piece::Paladin(_), Action::Attack { from: _, to: _ }) => false,
+                            (Piece::Paladin(_), Action::Ability { from, info }) => {
+                                ability::Paladin::can_use(board, &from, &info)
+                            }
+                            (Piece::Ram(_), Action::Move { from, to }) => {
+                                pattern::structure_move(&from, &to)
+                            }
+                            (Piece::Ram(_), Action::Take { from: _, to: _ }) => false,
+                            (Piece::Ram(_), Action::Attack { from: _, to: _ }) => false,
+                            (Piece::Ram(_), Action::Ability { from, info }) => {
+                                ability::Ram::can_use(board, &from, &info)
+                            }
+                            (Piece::ShieldBearer(data), Action::Move { from, to }) => {
+                                pattern::pawn_move(board, &data.color, &from, &to)
+                            }
+                            (Piece::ShieldBearer(data), Action::Take { from, to }) => {
+                                pattern::pawn_take(board, &data.color, &from, &to)
+                            }
+                            (Piece::ShieldBearer(_), Action::Attack { from: _, to: _ }) => false,
+                            (Piece::ShieldBearer(_), Action::Ability { from, info }) => {
+                                ability::ShieldBearer::can_use(board, &from, &info)
+                            }
+                            (Piece::Ship(_), Action::Move { from, to }) => {
+                                pattern::magician_move(&from, &to)
+                            }
+                            (Piece::Ship(_), Action::Take { from, to }) => {
+                                pattern::king(&from, &to)
+                            }
+                            (Piece::Ship(_), Action::Attack { from: _, to: _ }) => false,
+                            (Piece::Ship(_), Action::Ability { from, info }) => {
+                                ability::Ship::can_use(board, &from, &info)
+                            }
+                            (Piece::SuperPawn(_), Action::Move { from, to }) => {
+                                pattern::super_pawn_move(board, &data.color, &from, &to)
+                            }
+                            (Piece::SuperPawn(_), Action::Take { from, to }) => {
+                                pattern::super_pawn_take(board, &data.color, &from, &to)
+                            }
+                            (Piece::SuperPawn(_), Action::Attack { from: _, to: _ }) => false,
+                            (Piece::SuperPawn(_), Action::Ability { from, info }) => {
+                                ability::SuperPawn::can_use(board, &from, &info)
+                            }
+                            (Piece::TeslaTower(_), Action::Move { from, to }) => {
+                                pattern::structure_move(&from, &to)
+                            }
+                            (Piece::TeslaTower(_), Action::Take { from, to }) => {
+                                pattern::structure_move(&from, &to)
+                            }
+                            (Piece::TeslaTower(_), Action::Attack { from: _, to: _ }) => false,
+                            (Piece::TeslaTower(_), Action::Ability { from, info }) => {
+                                ability::TeslaTower::can_use(board, &from, &info)
+                            }
+                            (Piece::Wall(_), _) => false,
+                            (Piece::Warlock(_), Action::Move { from, to }) => {
+                                pattern::magician_move(&from, &to)
+                            }
+                            (Piece::Warlock(_), Action::Take { from: _, to: _ }) => false,
+                            (Piece::Warlock(_), Action::Attack { from: _, to: _ }) => false,
+                            (Piece::Warlock(_), Action::Ability { from, info }) => {
+                                ability::Warlock::can_use(board, &from, &info)
+                            }
+                            (Piece::Portal(_), Action::Move { from: _, to: _ }) => false,
+                            (Piece::Portal(_), Action::Take { from: _, to: _ }) => false,
+                            (Piece::Portal(_), Action::Attack { from: _, to: _ }) => false,
+                            (Piece::Portal(_), Action::Ability { from, info }) => {
+                                ability::Portal::can_use(board, &from, &info)
+                            }
+                        }
+                }
+            }
+        }
+    }
+    #[test]
+    fn assets_preserve_action_patterns() {
+        let constructors: &[fn(Color) -> Piece] = &[
+            Piece::pawn,
+            Piece::knight,
+            Piece::bishop,
+            Piece::rook,
+            Piece::queen,
+            Piece::king,
+            Piece::archer,
+            Piece::ballista,
+            Piece::builder,
+            Piece::cannon,
+            Piece::catapult,
+            Piece::crazy_pawn,
+            Piece::magician,
+            Piece::paladin,
+            Piece::ram,
+            Piece::shield_bearer,
+            Piece::ship,
+            Piece::super_pawn,
+            Piece::tesla_tower,
+            Piece::wall,
+            Piece::warlock,
+            Piece::portal,
+        ];
+        assert_eq!(definitions().len(), constructors.len());
+        for constructor in constructors {
+            for color in [Color::White, Color::Black] {
+                for blocked in [false, true] {
+                    let mut board = Board::default();
+                    let from = Pos::new(3, 3);
+                    let piece = constructor(color.clone());
+                    board.get_mut(&from).unwrap().replace(piece.clone());
+                    if blocked {
+                        for pos in [Pos::new(3, 4), Pos::new(4, 4), Pos::new(2, 3)] {
+                            board
+                                .get_mut(&pos)
+                                .unwrap()
+                                .replace(Piece::wall(Color::Black));
+                        }
+                    }
+                    for to in board.shape().points_iter() {
+                        let action = Action::Ability {
+                            from: from.clone(),
+                            info: Info::Pos(to.clone()),
+                        };
+                        assert_eq!(
+                            piece.can_do(&board, action.clone()),
+                            piece.legacy_can_do(&board, action),
+                            "{} ability at {to:?}",
+                            piece.definition().unwrap().id
+                        );
+                        for action in [
+                            Action::Move {
+                                from: from.clone(),
+                                to: to.clone(),
+                            },
+                            Action::Take {
+                                from: from.clone(),
+                                to: to.clone(),
+                            },
+                            Action::Attack {
+                                from: from.clone(),
+                                to: to.clone(),
+                            },
+                        ] {
+                            assert_eq!(
+                                piece.can_do(&board, action.clone()),
+                                piece.legacy_can_do(&board, action.clone()),
+                                "{} {color:?} {action:?} blocked={blocked}",
+                                piece.definition().unwrap().id
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn rejects_misspelled_fields() {
+        assert!(
+            PieceDefinition::from_ron(r#"(id: "bad", ability_action: Some((cost: (2))))"#).is_err()
+        );
+    }
+
+    #[test]
+    fn instances_have_independent_state_and_asset_metadata() {
+        let mut first = Piece::ballista(Color::White);
+        first.add_type(Type::Immune);
+        let second = Piece::ballista(Color::Black);
+        assert!(!second.is_immune());
+        assert_eq!(second.data().unwrap().get_strength(), 3);
+        assert_eq!(ability::King.data().cost, Mana(2));
+        assert_eq!(ability::Knight.data().cooldown, Time::rounds(10));
+    }
 }

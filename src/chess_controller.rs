@@ -368,3 +368,95 @@ impl CChess {
         self.attacks.contains(pos)
     }
 }
+
+impl CChess {
+    fn cell(&self, pos: Pos) -> String {
+        let piece = self
+            .board
+            .get(&pos)
+            .map(|tile| {
+                tile.piece.data().map(|data| {
+                    data.id
+                        .chars()
+                        .next()
+                        .unwrap_or(' ')
+                        .to_uppercase()
+                        .to_string()
+                })
+            })
+            .flatten()
+            .unwrap_or(" ".to_string());
+
+        if self.selected == Some(pos.clone()) {
+            return format!("[{piece}]");
+        }
+
+        let marker = if self.takes.contains(&pos) {
+            'x'
+        } else if self.attacks.contains(&pos) {
+            '!'
+        } else if self.abilities.contains(&pos) {
+            '?'
+        } else if self.moves.contains(&pos) {
+            '*'
+        } else {
+            ' '
+        };
+
+        format!("{marker}{piece} ")
+    }
+}
+
+use std::fmt;
+
+impl fmt::Display for CChess {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let max_x = self
+            .board
+            .tiles
+            .iter()
+            .map(|t| t.pos().x)
+            .max()
+            .unwrap_or(0);
+
+        let max_y = self
+            .board
+            .tiles
+            .iter()
+            .map(|t| t.pos().y)
+            .max()
+            .unwrap_or(0);
+
+        // X coordinates
+        write!(f, "    ")?;
+
+        for x in 0..=max_x {
+            write!(f, "{:^3}", x)?;
+        }
+
+        writeln!(f)?;
+
+        // Board, printed from top to bottom
+        for y in (0..=max_y).rev() {
+            write!(f, "{:>3} ", y)?;
+
+            for x in 0..=max_x {
+                let pos = Pos { x, y };
+
+                write!(f, "{}", self.cell(pos))?;
+            }
+
+            writeln!(f, " {:>3}", y)?;
+        }
+
+        write!(f, "    ")?;
+
+        for x in 0..=max_x {
+            write!(f, "{:^3}", x)?;
+        }
+
+        writeln!(f)?;
+
+        Ok(())
+    }
+}

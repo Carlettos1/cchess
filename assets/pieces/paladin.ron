@@ -1,0 +1,11 @@
+(
+    id: "paladin",
+    types: ([Biologic, Transportable(4), Heroic, Immune]),
+    move_action: Some((pattern: InfiniteRay(subdirections: [N, NE, E, SE, S, SW, W, NW]))),
+    take_action: Some((pattern: InfiniteRay(subdirections: [N, NE, E, SE, S, SW, W, NW]))),
+    ability_action: Some((
+        mana_cost: (2),
+        cooldown: Round(8),
+        effects: [PaladinAbility],
+    )),
+)

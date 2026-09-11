@@ -1,0 +1,10 @@
+(
+    id: "warlock",
+    types: ([Transportable(5), Demonic, Immune]),
+    move_action: Some((pattern: DiagonalLeap(distance: 2))),
+    ability_action: Some((
+        mana_cost: (3),
+        cooldown: Round(5),
+        effects: [WarlockAbility],
+    )),
+)

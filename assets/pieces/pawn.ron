@@ -1,17 +1,11 @@
 (
     id: "pawn",
-    types: ([
-        Biologic,
-        Transportable(2),
-    ]),
-    move_action: Some((
-        pattern: Forward(distance: 1),
-    )),
-    take_action: Some((
-        pattern: ForwardDiagonal(distance: 0),
-    )),
-    // Promotion
+    types: ([Biologic, Transportable(2)]),
+    move_action: Some((pattern: PawnMove)),
+    take_action: Some((pattern: ForwardDiagonal(distance: 0))),
     ability_action: Some((
+        mana_cost: (0),
+        cooldown: None,
         conditions: [OnBoardEnd],
         effects: [Promotion],
     )),

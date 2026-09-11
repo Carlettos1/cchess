@@ -1,0 +1,9 @@
+(
+    id: "portal",
+    types: ([Structure]),
+    ability_action: Some((
+        mana_cost: (0),
+        cooldown: Turn(1),
+        effects: [PortalAbility],
+    )),
+)

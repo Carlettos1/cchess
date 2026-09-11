@@ -1,15 +1,17 @@
-use std::fs;
+use std::{error::Error, fs};
 
-use cchess::piece::PieceDefinition;
+use cchess::{chess_controller::CChess, piece::PieceDefinition};
 
-fn main() {
-    fs::read_dir("./assets/pieces/")
-        .unwrap()
-        .flatten()
-        .for_each(|file| {
-            println!(
-                "{file:?}\n{:?}\n------------",
-                ron::from_str::<PieceDefinition>(&fs::read_to_string(file.path()).unwrap())
-            );
-        });
+fn main() -> Result<(), Box<dyn Error>> {
+    main_loop()
+}
+
+fn main_loop() -> Result<(), Box<dyn Error>> {
+    let chess = CChess::default_display();
+    draw(&chess);
+    Ok(())
+}
+
+fn draw(chess: &CChess) {
+    println!("{}", chess);
 }

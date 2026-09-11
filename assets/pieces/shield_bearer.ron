@@ -1,0 +1,11 @@
+(
+    id: "shield_bearer",
+    types: ([Biologic, Transportable(2), Impenetrable(5)]),
+    move_action: Some((pattern: PawnMove)),
+    take_action: Some((pattern: ForwardDiagonal(distance: 0))),
+    ability_action: Some((
+        mana_cost: (0),
+        cooldown: Round(15),
+        effects: [ShieldBearerAbility],
+    )),
+)

@@ -23,9 +23,11 @@ pub struct Pawn;
 
 impl Ability for Pawn {
     fn data(&self) -> AbilityData {
+        let definition = Piece::pawn(Color::White).definition().unwrap();
+        let action = definition.ability_action.as_ref().unwrap();
         AbilityData {
-            cooldown: Time::default(),
-            cost: Mana::default(),
+            cooldown: action.cooldown.clone().into(),
+            cost: action.mana_cost.clone(),
         }
     }
 
@@ -49,9 +51,11 @@ pub struct Knight;
 
 impl Ability for Knight {
     fn data(&self) -> AbilityData {
+        let definition = Piece::knight(Color::White).definition().unwrap();
+        let action = definition.ability_action.as_ref().unwrap();
         AbilityData {
-            cooldown: Time::rounds(10),
-            cost: Mana(1),
+            cooldown: action.cooldown.clone().into(),
+            cost: action.mana_cost.clone(),
         }
     }
 
@@ -80,9 +84,11 @@ pub struct Bishop;
 
 impl Ability for Bishop {
     fn data(&self) -> AbilityData {
+        let definition = Piece::bishop(Color::White).definition().unwrap();
+        let action = definition.ability_action.as_ref().unwrap();
         AbilityData {
-            cooldown: Time::rounds(2),
-            cost: Mana(0),
+            cooldown: action.cooldown.clone().into(),
+            cost: action.mana_cost.clone(),
         }
     }
 
@@ -114,9 +120,11 @@ pub struct Rook;
 
 impl Ability for Rook {
     fn data(&self) -> AbilityData {
+        let definition = Piece::rook(Color::White).definition().unwrap();
+        let action = definition.ability_action.as_ref().unwrap();
         AbilityData {
-            cooldown: Time::rounds(10),
-            cost: Mana(0),
+            cooldown: action.cooldown.clone().into(),
+            cost: action.mana_cost.clone(),
         }
     }
 
@@ -185,9 +193,11 @@ pub struct Queen;
 
 impl Ability for Queen {
     fn data(&self) -> AbilityData {
+        let definition = Piece::queen(Color::White).definition().unwrap();
+        let action = definition.ability_action.as_ref().unwrap();
         AbilityData {
-            cooldown: Time::rounds(5),
-            cost: Mana(0),
+            cooldown: action.cooldown.clone().into(),
+            cost: action.mana_cost.clone(),
         }
     }
     fn r#use(board: &mut Board, from: &Pos, info: Info) {
@@ -208,9 +218,11 @@ pub struct King;
 
 impl Ability for King {
     fn data(&self) -> AbilityData {
+        let definition = Piece::king(Color::White).definition().unwrap();
+        let action = definition.ability_action.as_ref().unwrap();
         AbilityData {
-            cooldown: Time::default(),
-            cost: Mana(2),
+            cooldown: action.cooldown.clone().into(),
+            cost: action.mana_cost.clone(),
         }
     }
 
@@ -232,9 +244,11 @@ pub struct Builder;
 
 impl Ability for Builder {
     fn data(&self) -> AbilityData {
+        let definition = Piece::builder(Color::White).definition().unwrap();
+        let action = definition.ability_action.as_ref().unwrap();
         AbilityData {
-            cooldown: Time::rounds(10),
-            cost: Mana(0),
+            cooldown: action.cooldown.clone().into(),
+            cost: action.mana_cost.clone(),
         }
     }
 
@@ -264,9 +278,11 @@ pub struct Catapult;
 
 impl Ability for Catapult {
     fn data(&self) -> AbilityData {
+        let definition = Piece::catapult(Color::White).definition().unwrap();
+        let action = definition.ability_action.as_ref().unwrap();
         AbilityData {
-            cooldown: Time::rounds(2),
-            cost: Mana(0),
+            cooldown: action.cooldown.clone().into(),
+            cost: action.mana_cost.clone(),
         }
     }
 
@@ -327,9 +343,11 @@ pub struct CrazyPawn;
 
 impl Ability for CrazyPawn {
     fn data(&self) -> AbilityData {
+        let definition = Piece::crazy_pawn(Color::White).definition().unwrap();
+        let action = definition.ability_action.as_ref().unwrap();
         AbilityData {
-            cooldown: Time::default(),
-            cost: Mana(0),
+            cooldown: action.cooldown.clone().into(),
+            cost: action.mana_cost.clone(),
         }
     }
 
@@ -354,9 +372,11 @@ pub struct Magician;
 
 impl Ability for Magician {
     fn data(&self) -> AbilityData {
+        let definition = Piece::magician(Color::White).definition().unwrap();
+        let action = definition.ability_action.as_ref().unwrap();
         AbilityData {
-            cooldown: Time::rounds(6),
-            cost: Mana(2),
+            cooldown: action.cooldown.clone().into(),
+            cost: action.mana_cost.clone(),
         }
     }
 
@@ -386,9 +406,11 @@ pub struct Paladin;
 
 impl Ability for Paladin {
     fn data(&self) -> AbilityData {
+        let definition = Piece::paladin(Color::White).definition().unwrap();
+        let action = definition.ability_action.as_ref().unwrap();
         AbilityData {
-            cooldown: Time::rounds(8),
-            cost: Mana(2),
+            cooldown: action.cooldown.clone().into(),
+            cost: action.mana_cost.clone(),
         }
     }
 
@@ -437,9 +459,11 @@ pub struct Ram;
 
 impl Ability for Ram {
     fn data(&self) -> AbilityData {
+        let definition = Piece::ram(Color::White).definition().unwrap();
+        let action = definition.ability_action.as_ref().unwrap();
         AbilityData {
-            cooldown: Time::turns(4),
-            cost: Mana(0),
+            cooldown: action.cooldown.clone().into(),
+            cost: action.mana_cost.clone(),
         }
     }
 
@@ -500,9 +524,11 @@ pub struct ShieldBearer;
 
 impl Ability for ShieldBearer {
     fn data(&self) -> AbilityData {
+        let definition = Piece::shield_bearer(Color::White).definition().unwrap();
+        let action = definition.ability_action.as_ref().unwrap();
         AbilityData {
-            cooldown: Time::rounds(15),
-            cost: Mana(0),
+            cooldown: action.cooldown.clone().into(),
+            cost: action.mana_cost.clone(),
         }
     }
 
@@ -525,9 +551,11 @@ pub struct Ship;
 
 impl Ability for Ship {
     fn data(&self) -> AbilityData {
+        let definition = Piece::ship(Color::White).definition().unwrap();
+        let action = definition.ability_action.as_ref().unwrap();
         AbilityData {
-            cooldown: Time::rounds(12),
-            cost: Mana(0),
+            cooldown: action.cooldown.clone().into(),
+            cost: action.mana_cost.clone(),
         }
     }
 
@@ -560,9 +588,11 @@ pub struct SuperPawn;
 
 impl Ability for SuperPawn {
     fn data(&self) -> AbilityData {
+        let definition = Piece::super_pawn(Color::White).definition().unwrap();
+        let action = definition.ability_action.as_ref().unwrap();
         AbilityData {
-            cooldown: Time::rounds(10),
-            cost: Mana(0),
+            cooldown: action.cooldown.clone().into(),
+            cost: action.mana_cost.clone(),
         }
     }
 
@@ -582,9 +612,11 @@ pub struct TeslaTower;
 
 impl Ability for TeslaTower {
     fn data(&self) -> AbilityData {
+        let definition = Piece::tesla_tower(Color::White).definition().unwrap();
+        let action = definition.ability_action.as_ref().unwrap();
         AbilityData {
-            cooldown: Time::rounds(10),
-            cost: Mana(1),
+            cooldown: action.cooldown.clone().into(),
+            cost: action.mana_cost.clone(),
         }
     }
 
@@ -615,9 +647,11 @@ pub struct Warlock;
 
 impl Ability for Warlock {
     fn data(&self) -> AbilityData {
+        let definition = Piece::warlock(Color::White).definition().unwrap();
+        let action = definition.ability_action.as_ref().unwrap();
         AbilityData {
-            cooldown: Time::rounds(5),
-            cost: Mana(3),
+            cooldown: action.cooldown.clone().into(),
+            cost: action.mana_cost.clone(),
         }
     }
 
@@ -641,9 +675,11 @@ pub struct Portal;
 
 impl Ability for Portal {
     fn data(&self) -> AbilityData {
+        let definition = Piece::portal(Color::White).definition().unwrap();
+        let action = definition.ability_action.as_ref().unwrap();
         AbilityData {
-            cooldown: Time::turns(1),
-            cost: Mana(0),
+            cooldown: action.cooldown.clone().into(),
+            cost: action.mana_cost.clone(),
         }
     }
 

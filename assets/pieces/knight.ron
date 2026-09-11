@@ -1,19 +1,11 @@
 (
     id: "knight",
-    types: ([
-        Biologic,
-        Transportable(4),
-    ]),
-    move_action: Some((
-        pattern: SymmetricalLeap(offsets: [(1,2)]),
-    )),
-    take_action: Some((
-        pattern: SymmetricalLeap(offsets: [(1,2)]),
-    )),
-    // Spawns 1 pawn on each side
+    types: ([Biologic, Transportable(4)]),
+    move_action: Some((pattern: SymmetricalLeap(offsets: [(1,2)]))),
+    take_action: Some((pattern: SymmetricalLeap(offsets: [(1,2)]))),
     ability_action: Some((
+        mana_cost: (1),
         cooldown: Round(10),
-        cost: Mana(1),
         effects: [KnightAbility],
     )),
 )

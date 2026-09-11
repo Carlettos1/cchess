@@ -1,0 +1,6 @@
+(
+    id: "archer",
+    types: ([Biologic, Transportable(3)]),
+    move_action: Some((pattern: Any([FullStep, DiagonalLeap(distance: 2)]))),
+    attack_action: Some((pattern: AreaSquare(half_size: 4))),
+)

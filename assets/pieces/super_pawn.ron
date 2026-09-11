@@ -1,0 +1,11 @@
+(
+    id: "super_pawn",
+    types: ([Biologic, Transportable(2)]),
+    move_action: Some((pattern: SuperPawnMove)),
+    take_action: Some((pattern: SuperPawnTake)),
+    ability_action: Some((
+        mana_cost: (0),
+        cooldown: Round(10),
+        effects: [SuperPawnAbility],
+    )),
+)

@@ -1,0 +1,10 @@
+(
+    id: "catapult",
+    types: ([Structure]),
+    move_action: Some((pattern: Step(offsets: [N, E, S, W]))),
+    ability_action: Some((
+        mana_cost: (0),
+        cooldown: Round(2),
+        effects: [CatapultAbility],
+    )),
+)

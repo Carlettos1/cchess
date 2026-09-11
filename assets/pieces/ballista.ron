@@ -1,0 +1,7 @@
+(
+    id: "ballista",
+    types: ([Structure]),
+    properties: ([Strength(3)]),
+    move_action: Some((pattern: Step(offsets: [N, E, S, W]))),
+    attack_action: Some((pattern: BlockableCross(range: 6))),
+)

@@ -1,18 +1,11 @@
 (
     id: "bishop",
-    types: ([
-        Biologic,
-        Transportable(3),
-    ]),
-    move_action: Some((
-        pattern: InfiniteRay(subdirections: [NE, NW, SE, SW]),
-    )),
-    take_action: Some((
-        pattern: InfiniteRay(subdirections: [NE, NW, SE, SW]),
-    )),
-    // It moves N, S, W or E, 1 tile
+    types: ([Biologic, Transportable(3)]),
+    move_action: Some((pattern: InfiniteRay(subdirections: [NE, NW, SE, SW]))),
+    take_action: Some((pattern: InfiniteRay(subdirections: [NE, NW, SE, SW]))),
     ability_action: Some((
+        mana_cost: (0),
         cooldown: Round(2),
-        effects: [BishopAbility],
+        effects: [Move(pattern: Step(offsets: [N, E, S, W]))],
     )),
 )

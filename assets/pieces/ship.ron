@@ -1,0 +1,11 @@
+(
+    id: "ship",
+    types: ([Structure]),
+    move_action: Some((pattern: DiagonalLeap(distance: 2))),
+    take_action: Some((pattern: FullStep)),
+    ability_action: Some((
+        mana_cost: (0),
+        cooldown: Round(12),
+        effects: [ShipAbility],
+    )),
+)

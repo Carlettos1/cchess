@@ -1,0 +1,11 @@
+(
+    id: "tesla_tower",
+    types: ([Structure]),
+    move_action: Some((pattern: Step(offsets: [N, E, S, W]))),
+    take_action: Some((pattern: Step(offsets: [N, E, S, W]))),
+    ability_action: Some((
+        mana_cost: (1),
+        cooldown: Round(10),
+        effects: [TeslaTowerAbility],
+    )),
+)

@@ -1,0 +1,10 @@
+(
+    id: "magician",
+    types: ([Biologic, Transportable(4), Heroic, Immune]),
+    move_action: Some((pattern: DiagonalLeap(distance: 2))),
+    ability_action: Some((
+        mana_cost: (2),
+        cooldown: Round(6),
+        effects: [MagicianAbility],
+    )),
+)

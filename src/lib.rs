@@ -10,6 +10,7 @@ pub mod chess_controller;
 pub mod pattern;
 pub mod piece;
 pub mod prelude;
+pub mod tui;
 
 /// Represents a position on a chessboard.
 ///

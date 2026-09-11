@@ -1,0 +1,6 @@
+(
+    id: "cannon",
+    types: ([Structure]),
+    move_action: Some((pattern: Step(offsets: [N, E, S, W]))),
+    attack_action: Some((pattern: AreaSquare(half_size: 5))),
+)

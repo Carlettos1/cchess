@@ -1,0 +1,11 @@
+(
+    id: "crazy_pawn",
+    types: ([Biologic, Transportable(2)]),
+    move_action: Some((pattern: RandomForward)),
+    take_action: Some((pattern: RandomForward)),
+    ability_action: Some((
+        mana_cost: (0),
+        cooldown: None,
+        effects: [CrazyPawnAbility],
+    )),
+)

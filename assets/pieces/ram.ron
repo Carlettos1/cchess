@@ -1,0 +1,11 @@
+(
+    id: "ram",
+    types: ([Structure]),
+    properties: ([Strength(2)]),
+    move_action: Some((pattern: Step(offsets: [N, E, S, W]))),
+    ability_action: Some((
+        mana_cost: (0),
+        cooldown: Turn(4),
+        effects: [RamAbility],
+    )),
+)

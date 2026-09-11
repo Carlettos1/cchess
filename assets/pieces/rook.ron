@@ -1,19 +1,10 @@
 (
     id: "rook",
-    types: ([
-        Structure,
-    ]),
-    move_action: Some((
-        pattern: InfiniteRay(subdirections: [N, E, S, W]),
-    )),
-    take_action: Some((
-        pattern: InfiniteRay(subdirections: [N, E, S, W]),
-    )),
-    // The rook's ability is to "throw" all nearby rooks in one direction.
-    // By throwing, we mean that the rook is moved in that direction until it hits a piece.
-    // If the piece is an enemy, it is captured. If it is an ally, it is not captured.
-    // If it is the edge of the board, the rook is leaved there.
+    types: ([Structure]),
+    move_action: Some((pattern: InfiniteRay(subdirections: [N, E, S, W]))),
+    take_action: Some((pattern: InfiniteRay(subdirections: [N, E, S, W]))),
     ability_action: Some((
+        mana_cost: (0),
         cooldown: Round(10),
         effects: [RookAbility],
     )),

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{board::Board, Color, Pos, SubDirection};
+use crate::{board::Board, piece::PieceData, Color, Pos, SubDirection};
 
 pub fn pawn_move(board: &Board, color: &Color, from: &Pos, to: &Pos) -> bool {
     let (next, next2) = match color {
@@ -152,6 +152,22 @@ pub fn super_pawn_take(_board: &Board, color: &Color, from: &Pos, to: &Pos) -> b
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub enum Pattern {
+    /// Legacy pawn rules, including the clear intermediate square for a double move.
+    PawnMove,
+    SuperPawnMove,
+    SuperPawnTake,
+    RandomForward,
+    DiagonalLeap {
+        distance: u8,
+    },
+    Cross {
+        range: u8,
+    },
+    BlockableCross {
+        range: u8,
+    },
+    Any(Vec<Pattern>),
+    All(Vec<Pattern>),
     Step {
         offsets: Vec<SubDirection>,
     },
@@ -192,6 +208,79 @@ pub enum Pattern {
     ForwardDiagonal {
         distance: u8,
     },
+}
+
+impl Pattern {
+    pub fn matches(&self, board: &Board, data: &PieceData, from: &Pos, to: &Pos) -> bool {
+        let Pos { x, y } = from.abs_diff(to);
+        match self {
+            Self::PawnMove => pawn_move(board, &data.color, from, to),
+            Self::SuperPawnMove => super_pawn_move(board, &data.color, from, to),
+            Self::SuperPawnTake => super_pawn_take(board, &data.color, from, to),
+            Self::RandomForward => crazy_pawn(board, from, to),
+            Self::DiagonalLeap { distance } => x == y && x <= usize::from(*distance),
+            Self::Cross { range } => cross(from, to, usize::from(*range)),
+            Self::BlockableCross { range } => blockeable_cross(
+                board,
+                from,
+                to,
+                &data.color,
+                usize::from(*range),
+                data.get_strength(),
+            ),
+            Self::Any(patterns) => patterns
+                .iter()
+                .any(|pattern| pattern.matches(board, data, from, to)),
+            Self::All(patterns) => patterns
+                .iter()
+                .all(|pattern| pattern.matches(board, data, from, to)),
+            Self::Step { offsets } => offsets
+                .iter()
+                .any(|direction| to == &from.subdirection_shift(direction)),
+            Self::FullStep => king(from, to),
+            Self::InfiniteRay { subdirections } => subdirections.iter().any(|direction| {
+                board
+                    .ray_cast_empty(from, None, &direction.into())
+                    .contains(to)
+            }),
+            Self::Ray {
+                subdirections,
+                min_distance,
+                max_distance,
+            } => {
+                x.max(y) >= usize::from(*min_distance)
+                    && max_distance.is_none_or(|max| x.max(y) <= usize::from(max))
+                    && subdirections.iter().any(|direction| {
+                        board
+                            .ray_cast_empty(from, max_distance.map(usize::from), &direction.into())
+                            .contains(to)
+                    })
+            }
+            Self::Leap { offsets } => offsets
+                .iter()
+                .any(|&(dx, dy)| to == &from.shift(isize::from(dx), isize::from(dy))),
+            Self::SymmetricalLeap { offsets } => offsets.iter().any(|&(dx, dy)| {
+                (x == usize::from(dx) && y == usize::from(dy))
+                    || (y == usize::from(dx) && x == usize::from(dy))
+            }),
+            Self::AreaSquare { half_size } => square(from, to, usize::from(*half_size)),
+            Self::AreaCircle { radius } => {
+                (x as u128).pow(2) + (y as u128).pow(2) <= u128::from(*radius).pow(2)
+            }
+            Self::Forward { distance } => {
+                let sign = if data.color == Color::White { 1 } else { -1 };
+                to == &from.shift(0, sign * isize::from(*distance))
+            }
+            Self::ForwardDiagonal { distance } => {
+                let sign = if data.color == Color::White { 1 } else { -1 };
+                (1..=usize::from(*distance) + 1).any(|dy| {
+                    [-1, 1]
+                        .iter()
+                        .any(|&dx| to == &from.shift(dx, sign * dy as isize))
+                })
+            }
+        }
+    }
 }
 
 #[cfg(test)]

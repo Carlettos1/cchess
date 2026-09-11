@@ -19,7 +19,7 @@ pub mod prelude;
 /// # Examples
 ///
 /// ```
-/// use carlettos_chess::Pos;
+/// use cchess::Pos;
 ///
 /// let pos = Pos::new(3, 4);
 /// assert_eq!(pos.x, 3);
@@ -81,7 +81,7 @@ impl Pos {
     /// # Examples
     ///
     /// ```
-    /// use carlettos_chess::Pos;
+    /// use cchess::Pos;
     ///
     /// let pos = Pos::new(3, 4);
     /// assert_eq!(pos.x, 3);
@@ -99,7 +99,7 @@ impl Pos {
     /// # Examples
     ///
     /// ```
-    /// use carlettos_chess::Pos;
+    /// use cchess::Pos;
     ///
     /// let pos = Pos::new(3, 4);
     /// let north_pos = pos.north();
@@ -117,7 +117,7 @@ impl Pos {
     /// # Examples
     ///
     /// ```
-    /// use carlettos_chess::Pos;
+    /// use cchess::Pos;
     ///
     /// let pos = Pos::new(3, 4);
     /// let east_pos = pos.east();
@@ -135,7 +135,7 @@ impl Pos {
     /// # Examples
     ///
     /// ```
-    /// use carlettos_chess::Pos;
+    /// use cchess::Pos;
     ///
     /// let pos = Pos::new(3, 4);
     /// let south_pos = pos.south();
@@ -153,7 +153,7 @@ impl Pos {
     /// # Examples
     ///
     /// ```
-    /// use carlettos_chess::Pos;
+    /// use cchess::Pos;
     ///
     /// let pos = Pos::new(3, 4);
     /// let west_pos = pos.west();
@@ -174,7 +174,7 @@ impl Pos {
     /// # Examples
     ///
     /// ```
-    /// use carlettos_chess::Pos;
+    /// use cchess::Pos;
     ///
     /// let pos = Pos::new(3, 4);
     /// let shifted_pos = pos.shift(2, -1);
@@ -200,7 +200,7 @@ impl Pos {
     /// # Examples
     ///
     /// ```
-    /// use carlettos_chess::Pos;
+    /// use cchess::Pos;
     ///
     /// let pos1 = Pos::new(3, 4);
     /// let pos2 = Pos::new(6, 2);
@@ -225,7 +225,7 @@ impl Pos {
     /// # Examples
     ///
     /// ```
-    /// use carlettos_chess::{Pos, Direction};
+    /// use cchess::{Pos, Direction};
     ///
     /// let pos = Pos::new(3, 4);
     /// let north_pos = pos.direction_shift(&Direction::N);
@@ -246,7 +246,7 @@ impl Pos {
     /// # Examples
     ///
     /// ```
-    /// use carlettos_chess::{Pos, SubDirection};
+    /// use cchess::{Pos, SubDirection};
     ///
     /// let pos = Pos::new(3, 4);
     /// let north_pos = pos.subdirection_shift(&SubDirection::N);
@@ -453,6 +453,27 @@ impl Action {
 
     pub fn is_ability(&self) -> bool {
         matches!(self, Self::Ability { from: _, info: _ })
+    }
+}
+
+/// Time used in definitions and immutable context. Can be transformed into normal Time.
+#[derive(Debug, Default, Deserialize, Serialize, PartialEq, Eq, PartialOrd, Ord, Clone)]
+pub enum ReducedTime {
+    #[default]
+    None,
+    Round(usize),
+    Turn(usize),
+    Movement(usize),
+}
+
+impl Into<Time> for ReducedTime {
+    fn into(self) -> Time {
+        match self {
+            ReducedTime::None => Time::movements(0),
+            ReducedTime::Round(n) => Time::rounds(n),
+            ReducedTime::Turn(n) => Time::turns(n),
+            ReducedTime::Movement(n) => Time::movements(n),
+        }
     }
 }
 

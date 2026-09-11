@@ -1,0 +1,18 @@
+(
+    id: "pawn",
+    types: ([
+        Biologic,
+        Transportable(2),
+    ]),
+    move_action: Some((
+        pattern: Forward(distance: 1),
+    )),
+    take_action: Some((
+        pattern: ForwardDiagonal(distance: 0),
+    )),
+    // Promotion
+    ability_action: Some((
+        conditions: [OnBoardEnd],
+        effects: [Promotion],
+    )),
+)

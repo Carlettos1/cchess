@@ -1,10 +1,11 @@
+use log::warn;
 use serde::{Deserialize, Serialize};
 
 use crate::{
     ability::{self, Ability},
-    board::Board,
-    pattern::{self},
-    Action, Color, Info, Pos, Time,
+    board::{Board, Mana},
+    pattern::{self, Pattern},
+    Action, Color, Info, Pos, ReducedTime, Time,
 };
 
 #[derive(Debug, Default, Deserialize, Serialize, Clone, PartialEq, Eq)]
@@ -78,6 +79,32 @@ impl PieceData {
         }
         self.effects.post_tick(time);
     }
+}
+
+/// Immutable definition of a piece.
+///
+/// Pieces should be instanced based on a piece definition + color.
+/// After that, pieces can be changed however they want in the middle of the game.
+#[derive(Debug, Default, Deserialize, Serialize, Clone)]
+#[serde(default)]
+pub struct PieceDefinition {
+    #[serde(default = "generate_random_id")]
+    pub id: String,
+    pub types: Types,
+    pub properties: Properties,
+    pub move_action: Option<PatternActionDefinition>,
+    pub take_action: Option<PatternActionDefinition>,
+    pub attack_action: Option<PatternActionDefinition>,
+    pub ability_action: Option<AbilityActionDefinition>,
+}
+
+pub fn generate_random_id() -> String {
+    let random: String = format!("{}", rand::random::<u128>());
+    warn!(
+        "Piece didn't have an assigned id, randomly generating: {}",
+        random
+    );
+    random
 }
 
 #[derive(Debug, Default, Deserialize, Serialize, Clone, PartialEq, Eq)]
@@ -746,7 +773,7 @@ impl Piece {
 pub enum Type {
     Biologic,
     Structure,
-    /// This pieces can be transported, it has a weight
+    /// This piece can be transported, it has a weight
     Transportable(usize),
     /// Abilities cannot go through this piece, it has a strength
     Impenetrable(usize),
@@ -1038,4 +1065,39 @@ impl Properties {
             })
             .sum()
     }
+}
+
+#[derive(Debug, Deserialize, Serialize, Clone)]
+pub struct PatternActionDefinition {
+    pattern: Pattern,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize, Clone)]
+#[serde(default)]
+pub struct AbilityActionDefinition {
+    pattern: Option<Pattern>,
+    mana_cost: Mana,
+    cooldown: ReducedTime,
+    conditions: Vec<ActionCondition>,
+    effects: Vec<ActionEffect>,
+}
+
+#[derive(Debug, Deserialize, Serialize, Clone)]
+pub enum ActionCondition {
+    OnBoardEnd,
+    DestinationEmpty,
+    TargetEnemy,
+}
+
+#[derive(Debug, Deserialize, Serialize, Clone)]
+pub enum ActionEffect {
+    MoveActorToTarget,
+    RemoveTarget,
+    RookAbility,
+    Promotion,
+    BishopAbility,
+    KnightAbility,
+    QueenAbility,
+    Teleport { pattern: Pattern },
+    Move { pattern: Pattern },
 }

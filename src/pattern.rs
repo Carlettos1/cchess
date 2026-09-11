@@ -1,3 +1,5 @@
+use serde::{Deserialize, Serialize};
+
 use crate::{board::Board, Color, Pos, SubDirection};
 
 pub fn pawn_move(board: &Board, color: &Color, from: &Pos, to: &Pos) -> bool {
@@ -146,6 +148,50 @@ pub fn super_pawn_take(_board: &Board, color: &Color, from: &Pos, to: &Pos) -> b
         Color::Black => (from.shift(-1, -1), from.shift(1, -1), from.shift(0, -1)),
     };
     to == &left || to == &right || to == &front
+}
+
+#[derive(Debug, Deserialize, Serialize, Clone)]
+pub enum Pattern {
+    Step {
+        offsets: Vec<SubDirection>,
+    },
+    /// Sugar for when Step is in all subdirections.
+    FullStep,
+    Ray {
+        subdirections: Vec<SubDirection>,
+        min_distance: u8,
+        max_distance: Option<u8>,
+    },
+    /// Sugar for when Ray is min=0, max=None
+    InfiniteRay {
+        subdirections: Vec<SubDirection>,
+    },
+    Leap {
+        offsets: Vec<(u8, u8)>,
+    },
+    /// Sugar for when Leap's offset is repeated across axes.
+    /// Example: SymmetricalLeap with (1,2) turns into Leap with
+    /// (1,2),(2,1),(-1,2),(-2,1),(1,-2),(2,-1),(-1,-2),(-2,-1),
+    SymmetricalLeap {
+        offsets: Vec<(u8, u8)>,
+    },
+    AreaSquare {
+        half_size: u8,
+    },
+    AreaCircle {
+        radius: u8,
+    },
+    // forward, definition of forward changes by color.
+    Forward {
+        distance: u8,
+    },
+    /// This pattern is 1 to each forward-diagonal and distance forward
+    /// Pawn's take has distance = 0, because only searches for the diagonals that move him forward
+    /// For example, if distance = 3, it would search for, in relative coordinates (considering x=0,y=0, and forward is +y):
+    /// (1,1),(1,2),(1,3),(1,4) and (-1,1),(-1,2),(-1,3),(-1,4).
+    ForwardDiagonal {
+        distance: u8,
+    },
 }
 
 #[cfg(test)]

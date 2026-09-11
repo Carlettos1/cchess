@@ -1,0 +1,18 @@
+(
+    id: "bishop",
+    types: ([
+        Biologic,
+        Transportable(3),
+    ]),
+    move_action: Some((
+        pattern: InfiniteRay(subdirections: [NE, NW, SE, SW]),
+    )),
+    take_action: Some((
+        pattern: InfiniteRay(subdirections: [NE, NW, SE, SW]),
+    )),
+    // It moves N, S, W or E, 1 tile
+    ability_action: Some((
+        cooldown: Round(2),
+        effects: [BishopAbility],
+    )),
+)

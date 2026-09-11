@@ -1,0 +1,22 @@
+(
+    id: "king",
+    types: ([
+        Biologic,
+        Heroic,
+        Immune,
+    ]),
+    properties: ([
+        AbilityUsed(false),
+    ]),
+    move_action: Some((
+        pattern: FullStep,
+    )),
+    take_action: Some((
+        pattern: FullStep,
+    )),
+    // It teleports in a range of a square with lenght 5 centered on itself.
+    ability_action: Some((
+        cost: (2),
+        effects: [Teleport(pattern: AreaSquare( half_size: 2 ))],
+    )),
+)

@@ -1,0 +1,18 @@
+(
+    id: "queen",
+    types: ([
+        Biologic,
+        Heroic,
+    ]),
+    move_action: Some((
+        pattern: InfiniteRay(subdirections: [N, NE, E, SE, S, SW, W, NW]),
+    )),
+    take_action: Some((
+        pattern: InfiniteRay(subdirections: [N, NE, E, SE, S, SW, W, NW]),
+    )),
+    // It moves like a knight.
+    ability_action: Some((
+        cooldown: Round(5),
+        effects: [Move(pattern: SymmetricalLeap(offsets: [(1,2)]))],
+    )),
+)

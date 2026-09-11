@@ -8,3 +8,4 @@ serde = { version = "^1.0.228", features = ["derive"] }
 log = "^0.4.29"
 rand = "^0.10.0"
 ron = "0.12.2"
+crossterm = "0.29"

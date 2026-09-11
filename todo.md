@@ -7,7 +7,9 @@ remaining tasks, not completed features.
 ## Game actions and abilities
 
 - [ ] Add ability selection, input collection, execution, and action reporting to
-  `CChess::click` and `CChess::actions_at` (`src/chess_controller.rs`).
+  `CChess::click` and `CChess::actions_at` (`src/chess_controller.rs`). The TUI now
+  provides a separate ability picker and execution path; shared controller support
+  is still needed.
 - [ ] Enforce ability mana costs and cooldowns, deduct mana, and update the acting
   piece's cooldown, including abilities that move or replace it. Metadata is now
   loaded from RON, but the existing execution path does not enforce it.
@@ -48,3 +50,12 @@ remaining tasks, not completed features.
   assets use effect patterns or their specialized handler's validation instead.
 - [ ] Expand ability execution regression tests beyond the existing rook test,
   including resource accounting, delayed events, and boundary positions.
+
+## Terminal interface follow-up
+
+- [ ] Enable ram and portal abilities after fixing their engine handlers; the TUI
+  currently explains why they are unavailable.
+- [ ] Update the old migration parity test for the intended bishop position-input
+  ability and cannon range in the current RON assets.
+- [ ] Add mouse interaction and persistent save/load if needed; the current TUI
+  supports keyboard navigation and in-memory undo.

@@ -347,14 +347,14 @@ impl Piece {
         }
     }
 
-    pub fn is_impenetrable(&self, min_strength: &usize) -> bool {
+    pub fn is_impenetrable(&self, atk_strength: &usize) -> bool {
         match self.data() {
             None => false,
             Some(data) => data
                 .types
                 .0
                 .iter()
-                .any(|t| matches!(t, Type::Impenetrable(strength) if strength >= min_strength)),
+                .any(|t| matches!(t, Type::Impenetrable(strength) if strength >= atk_strength)),
         }
     }
 

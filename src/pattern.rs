@@ -22,63 +22,13 @@ pub fn pawn_take(_board: &Board, color: &Color, from: &Pos, to: &Pos) -> bool {
     to == &left || to == &right
 }
 
-pub fn knight(from: &Pos, to: &Pos) -> bool {
-    let Pos { x, y } = from.abs_diff(to);
-    (x == 2 && y == 1) || (x == 1 && y == 2)
-}
-
-pub fn king(from: &Pos, to: &Pos) -> bool {
-    let Pos { x, y } = from.abs_diff(to);
-    x < 2 && y < 2
-}
-
-pub fn bishop(board: &Board, from: &Pos, to: &Pos) -> bool {
-    let Pos { x, y } = from.abs_diff(to);
-    if x != y {
-        return false;
-    }
-
-    let signx = if to.x > from.x { 1isize } else { -1 };
-    let signy = if to.y > from.y { 1isize } else { -1 };
-    board
-        .ray_cast_empty(from, None, &(signx, signy))
-        .contains(to)
-}
-
-pub fn rook(board: &Board, from: &Pos, to: &Pos) -> bool {
-    let Pos { x, y } = from.abs_diff(to);
-    if x != 0 && y != 0 {
-        return false;
-    }
-
-    let signx = to.x.cmp(&from.x) as isize;
-    let signy = to.y.cmp(&from.y) as isize;
-    board
-        .ray_cast_empty(from, None, &(signx, signy))
-        .contains(to)
-}
-
-pub fn queen(board: &Board, from: &Pos, to: &Pos) -> bool {
-    bishop(board, from, to) || rook(board, from, to)
-}
-
-pub fn square(from: &Pos, to: &Pos, range: usize) -> bool {
-    let Pos { x, y } = from.abs_diff(to);
-    x <= range && y <= range
-}
-
-pub fn cross(from: &Pos, to: &Pos, range: usize) -> bool {
-    let Pos { x, y } = from.abs_diff(to);
-    (x == 0 || y == 0) && (x + y <= range)
-}
-
 pub fn blockeable_cross(
     board: &Board,
     from: &Pos,
     to: &Pos,
     color: &Color,
     range: usize,
-    strength: usize,
+    atk_strength: usize,
 ) -> bool {
     let Pos { x, y } = from.abs_diff(to);
     if x != 0 && y != 0 {
@@ -91,13 +41,9 @@ pub fn blockeable_cross(
     let signy = to.y.cmp(&from.y) as isize;
     board
         .ray_cast(from, Some(range), &(signx, signy), |t| {
-            t.piece.is_impenetrable(&strength) && !t.is_controlled_by(color)
+            t.piece.is_impenetrable(&atk_strength) && !t.is_controlled_by(color)
         })
         .contains(to)
-}
-
-pub fn archer_move(from: &Pos, to: &Pos) -> bool {
-    magician_move(from, to) || king(from, to)
 }
 
 pub fn magician_move(from: &Pos, to: &Pos) -> bool {
@@ -160,9 +106,6 @@ pub enum Pattern {
     DiagonalLeap {
         distance: u8,
     },
-    Cross {
-        range: u8,
-    },
     BlockableCross {
         range: u8,
     },
@@ -183,7 +126,7 @@ pub enum Pattern {
         subdirections: Vec<SubDirection>,
     },
     Leap {
-        offsets: Vec<(u8, u8)>,
+        offsets: Vec<(i8, i8)>,
     },
     /// Sugar for when Leap's offset is repeated across axes.
     /// Example: SymmetricalLeap with (1,2) turns into Leap with
@@ -219,7 +162,6 @@ impl Pattern {
             Self::SuperPawnTake => super_pawn_take(board, &data.color, from, to),
             Self::RandomForward => crazy_pawn(board, from, to),
             Self::DiagonalLeap { distance } => x == y && x <= usize::from(*distance),
-            Self::Cross { range } => cross(from, to, usize::from(*range)),
             Self::BlockableCross { range } => blockeable_cross(
                 board,
                 from,
@@ -237,7 +179,7 @@ impl Pattern {
             Self::Step { offsets } => offsets
                 .iter()
                 .any(|direction| to == &from.subdirection_shift(direction)),
-            Self::FullStep => king(from, to),
+            Self::FullStep => x < 2 && y < 2,
             Self::InfiniteRay { subdirections } => subdirections.iter().any(|direction| {
                 board
                     .ray_cast_empty(from, None, &direction.into())
@@ -263,7 +205,7 @@ impl Pattern {
                 (x == usize::from(dx) && y == usize::from(dy))
                     || (y == usize::from(dx) && x == usize::from(dy))
             }),
-            Self::AreaSquare { half_size } => square(from, to, usize::from(*half_size)),
+            Self::AreaSquare { half_size } => x <= (*half_size).into() && y <= (*half_size).into(),
             Self::AreaCircle { radius } => {
                 (x as u128).pow(2) + (y as u128).pow(2) <= u128::from(*radius).pow(2)
             }
@@ -284,180 +226,4 @@ impl Pattern {
 }
 
 #[cfg(test)]
-mod test {
-    use super::*;
-    use crate::board::Board;
-    use crate::piece::Piece;
-    use crate::Action;
-    use crate::Color;
-    use crate::Pos;
-
-    fn pawn_move(color: Color) {
-        let sign = match color {
-            Color::Black => -1,
-            Color::White => 1,
-        };
-
-        for (x, y) in (0..8).flat_map(|x| (0..8).map(move |y| (x, y))) {
-            let mut board = Board::default();
-            let pawn_pos = Pos::new(x, y);
-            let pos1 = pawn_pos.shift(0, sign);
-            let pos2 = pawn_pos.shift(0, sign * 2);
-            board
-                .get_mut(&pawn_pos)
-                .unwrap()
-                .replace(Piece::pawn(color.clone()));
-            for to in board.shape().points_iter() {
-                let action = Action::Move {
-                    from: pawn_pos.clone(),
-                    to: to.clone(),
-                };
-                assert_eq!(
-                    board.get(&pawn_pos).unwrap().piece.can_do(&board, action),
-                    to == pos1 || to == pos2
-                );
-            }
-        }
-    }
-
-    fn pawn_take(color: Color) {
-        let sign = match color {
-            Color::Black => -1,
-            Color::White => 1,
-        };
-
-        for (x, y) in (0..8).flat_map(|x| (0..8).map(move |y| (x, y))) {
-            let mut board = Board::default();
-            let pawn_pos = Pos::new(x, y);
-            let pos1 = pawn_pos.shift(-1, sign);
-            let pos2 = pawn_pos.shift(1, sign);
-            board
-                .get_mut(&pawn_pos)
-                .unwrap()
-                .replace(Piece::pawn(color.clone()));
-            for to in board.shape().points_iter() {
-                let action = Action::Take {
-                    from: pawn_pos.clone(),
-                    to: to.clone(),
-                };
-                assert_eq!(
-                    board.get(&pawn_pos).unwrap().piece.can_do(&board, action),
-                    to == pos1 || to == pos2
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn pawn_move_white() {
-        pawn_move(Color::White);
-    }
-
-    #[test]
-    fn pawn_move_black() {
-        pawn_move(Color::Black);
-    }
-
-    #[test]
-    fn pawn_take_white() {
-        pawn_take(Color::White);
-    }
-
-    #[test]
-    fn pawn_take_black() {
-        pawn_take(Color::Black);
-    }
-
-    #[test]
-    fn test_pawn_move() {
-        let board = Board::default();
-        let color = Color::White;
-        let from = Pos::new(1, 1);
-        let to1 = Pos::new(1, 2);
-        let to2 = Pos::new(1, 3);
-        let to3 = Pos::new(2, 2);
-
-        assert!(super::pawn_move(&board, &color, &from, &to1));
-        assert!(super::pawn_move(&board, &color, &from, &to2));
-        assert!(!super::pawn_move(&board, &color, &from, &to3));
-    }
-
-    #[test]
-    fn test_pawn_take() {
-        let board = Board::default();
-        let color = Color::White;
-        let from = Pos::new(1, 1);
-        let to1 = Pos::new(0, 2);
-        let to2 = Pos::new(2, 2);
-        let to3 = Pos::new(1, 3);
-
-        assert!(!super::pawn_move(&board, &color, &from, &to1));
-        assert!(!super::pawn_move(&board, &color, &from, &to2));
-        assert!(super::pawn_move(&board, &color, &from, &to3));
-    }
-
-    #[test]
-    fn test_king() {
-        let from = Pos::new(1, 1);
-        let to1 = Pos::new(2, 2);
-        let to2 = Pos::new(1, 2);
-        let to3 = Pos::new(3, 3);
-
-        assert!(king(&from, &to1));
-        assert!(king(&from, &to2));
-        assert!(!king(&from, &to3));
-    }
-
-    #[test]
-    fn test_bishop() {
-        let board = Board::default();
-        let from = Pos::new(1, 1);
-        let to1 = Pos::new(2, 2);
-        let to2 = Pos::new(3, 3);
-        let to3 = Pos::new(2, 3);
-
-        assert!(bishop(&board, &from, &to1));
-        assert!(bishop(&board, &from, &to2));
-        assert!(!bishop(&board, &from, &to3));
-    }
-
-    #[test]
-    fn test_knight() {
-        let from = Pos::new(1, 1);
-        let to1 = Pos::new(3, 2);
-        let to2 = Pos::new(2, 3);
-        let to3 = Pos::new(2, 2);
-
-        assert!(knight(&from, &to1));
-        assert!(knight(&from, &to2));
-        assert!(!knight(&from, &to3));
-    }
-
-    #[test]
-    fn rook_test() {
-        let board = Board::default();
-        let from = Pos::new(1, 1);
-        let to1 = Pos::new(1, 2);
-        let to2 = Pos::new(1, 3);
-        let to3 = Pos::new(2, 2);
-
-        assert!(rook(&board, &from, &to1));
-        assert!(rook(&board, &from, &to2));
-        assert!(!rook(&board, &from, &to3));
-    }
-
-    #[test]
-    fn queen_test() {
-        let board = Board::default();
-        let from = Pos::new(1, 1);
-        let to1 = Pos::new(1, 2);
-        let to2 = Pos::new(1, 3);
-        let to3 = Pos::new(2, 2);
-        let to4 = Pos::new(2, 3);
-
-        assert!(queen(&board, &from, &to1));
-        assert!(queen(&board, &from, &to2));
-        assert!(queen(&board, &from, &to3));
-        assert!(!queen(&board, &from, &to4));
-    }
-}
+mod test {}

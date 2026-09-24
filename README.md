@@ -1,5 +1,56 @@
 # CChess
 
+**Current rules:** [settled gameplay decisions](engine/SETTLED_RULES.md) supersede earlier provisional timing, immunity, economy and board-shape notes below.
+
+The replacement minimum-playable engine lives in [`engine/`](engine/README.md).
+It has six classical pieces, promotion, a first set of abilities, four statuses,
+validated turns and costs, king-removal victory, legal-target highlighting, and
+deterministic action traces. All thirty-six RON-defined catalogue pieces include delayed effects,
+egg hatching, Demonic death rewards, wall construction and penetrating siege rays.
+Twenty card definitions add decks, summoning, utility plays and persistent effects;
+logical clocks support delayed work, haste and cancellation.
+Four-player free-for-all uses a 14×14 board, inward-facing armies and elimination.
+It builds independently of the legacy compilation issues:
+
+```sh
+cargo run --manifest-path engine/Cargo.toml
+cargo run --manifest-path engine/Cargo.toml -- --abilities-demo
+cargo run --manifest-path engine/Cargo.toml -- --events-demo
+cargo run --manifest-path engine/Cargo.toml -- --siege-demo
+cargo run --manifest-path engine/Cargo.toml -- --cards-demo
+cargo run --manifest-path engine/Cargo.toml -- --expansion-demo
+cargo run --manifest-path engine/Cargo.toml -- --four-player
+cargo test --manifest-path engine/Cargo.toml
+```
+
+See the [brief design comparison](engine/DESIGN_COMPARISON.md) for implementation,
+original intent and gameplay expectations. See the [design gap report](engine/DESIGN_GAP.md) for remaining systems and
+provisional rule decisions, and the [card/clock guide](engine/CARDS_AND_CLOCK.md)
+for decks, timing and commands.
+
+Play the full CChess army and terrain against AI:
+
+```sh
+cargo run --manifest-path engine/Cargo.toml -- --full-board --ai random
+cargo run --manifest-path engine/Cargo.toml -- --full-board --four-player --ai first
+```
+
+The [new terminal interface](engine/TUI.md) opens automatically: use arrows and
+Enter to play, A for abilities, C for cards, and ? for help. Use `--cli` to retain
+the text command interface.
+
+See the [full-board guide](engine/FULL_BOARD.md) for layouts, mixed seats and terrain.
+
+Basic opponents are available with `--ai random` or `--ai first`. For mixed
+four-player FFA seats, use `--four-player --players human,random,human,first`.
+See the [AI guide](engine/AI.md) for policies, seeds, undo and the engine API.
+
+For a silent Random-vs-Random game, use `--auto-play game.txt` (add
+`--four-player` for four-way FFA, or `--full-board` for the full armies). Only the
+final board is printed; the file records every action and resulting event.
+
+The commands below describe the **legacy sandbox**, which has not been migrated.
+
 Run the interactive terminal sandbox:
 
 ```sh
